@@ -10,3 +10,9 @@ key.pem
 cert.pem
 __pycache__/
 *.csv
+
+# Ingestion service secrets & Python cache
+.env
+ingestion/.env
+__pycache__/
+.venv/
