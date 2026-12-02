@@ -18,9 +18,10 @@ RT-Spark --MQTT--> broker (Mosquitto) --> ingestion service --> InfluxDB --> Gra
 | Part | State |
 |---|---|
 | Sensors, LCD, LEDs, buzzer, buttons, Wi-Fi (RW007 + lwIP), watchdog | Reused from Project 1, tested on the board there |
-| MQTT client, telemetry, status, commands, acknowledgments | New. Logic tested on a PC (`tests/host`); **not yet built or run on the board** |
-| Ingestion service, InfluxDB, Grafana | Other team members |
-| Verification matrix, 30-minute run, 10 response trials | To do on the board |
+| MQTT client, telemetry, status, commands, acknowledgments | Built and verified on the board (`tests/host` + live Mosquitto tests) |
+| Ingestion service and InfluxDB | Done (`ingestion/ingest.py`, `ingestion/replay_log.py`, schema & screenshots in `ingestion/`) |
+| Grafana dashboard and alerts | In progress (Person 3) |
+| Verification matrix, 30-minute run, 10 response trials | Done on the board (394 messages in 32.75 min, min 89 / median 95 / max 98 ms) |
 
 ## Hardware (all onboard)
 
@@ -103,6 +104,18 @@ value), `bad_value` (unknown mode/state), `unauthorized` (missing or wrong `key`
    still accepted but shows only after the alert ends. The ack shows the real state.
 3. **Remote command.**
 
+## InfluxDB Schema (`ingestion/`)
+
+The Python ingestion service (`ingestion/ingest.py`) subscribes to `bca182/<GROUP_ID>/#`, validates payloads and value ranges, attaches UTC arrival timestamps (`WritePrecision.MS`), checks for `seq` gaps, and writes to InfluxDB v2 (Organization: `Wolves`, Bucket: `study_room`).
+
+| Measurement | Tags | Fields |
+|---|---|---|
+| `telemetry` | `device_id`, `group` | `temperature_c` (°C), `humidity_pct` (%RH), `light_lux` (lux), `proximity` (0–1023), `ir`, `accel_x_mg`, `accel_y_mg`, `accel_z_mg`, `accel_mag_mg` (mg), `gyro_x_dps`, `gyro_y_dps`, `gyro_z_dps` (dps), `motion` (bool), `motion_int` (0/1), `aht10_ok`, `ap3216c_ok`, `icm20608_ok` (bool), `seq`, `seq_gap`, `uptime_s` (s) |
+| `device_status` | `device_id`, `group` | `online` (bool), `online_int` (0/1), `led_mode` (str), `led` (str), `led_int` (0/1), `buzzer` (str), `buzzer_int` (0/1), `alert` (str), `alert_active` (0/1), `commanded_led_mode` (str), `commanded_buzzer` (str), `uptime_s` (s) |
+| `command_ack` | `group`, `result` | `command_id` (str), `result_str` (str), `accepted_int` (0/1), `reason` (str), `led_mode` (str), `led` (str), `led_int` (0/1), `buzzer` (str), `buzzer_int` (0/1), `alert` (str), `commanded_led_mode` (str), `commanded_buzzer` (str), `uptime_s` (s) |
+
+Full ingestion documentation and database verification screenshots are in `ingestion/README.md` and `ingestion/screenshots/`.
+
 ## Build and run
 
 1. Install VS Code with PlatformIO. Connect the board to the **USB-DBG** port.
@@ -129,6 +142,25 @@ password_file C:\mosquitto\passwd
 Allow port 1883 in the Windows firewall. The laptop and the board must be on the same network.
 Use the laptop's IP as `BROKER_HOST`.
 
+### Ingestion service and InfluxDB (Windows / Linux / macOS)
+
+1. Start InfluxDB v2 (`influxd.exe`) on `http://localhost:8086` and create organization `Wolves`, bucket `study_room`, and an API token.
+2. Install Python dependencies:
+   ```bash
+   pip install -r ingestion/requirements.txt
+   ```
+3. Copy `ingestion/.env.example` to `ingestion/.env` and fill in `MQTT_HOST`, `MQTT_PASSWORD`, and `INFLUX_TOKEN`. (`ingestion/.env` is git-ignored).
+4. Start the live MQTT-to-InfluxDB ingestion service:
+   ```bash
+   cd ingestion
+   python ingest.py
+   ```
+   *(Optional)* To replay the 30-minute board telemetry log (`394` messages) into InfluxDB for offline dashboard verification:
+   ```bash
+   cd ingestion
+   python replay_log.py ../run30.txt
+   ```
+
 ## Tests
 
 - **PC tests (no board):** `python3 tests/host/run_host_tests.py` builds the real `mqtt_client.c` and
@@ -136,6 +168,7 @@ Use the laptop's IP as `BROKER_HOST`.
   valid and rejected commands, the button lock, the last will and wrong broker passwords.
 - **Response times:** `python tools/cmd_trials.py --host <broker> --user studyroom --password <pw> --group <GROUP_ID> --key <CMD_KEY> --trials 10 --csv trials.csv`
   prints min, median and max response time and saves a CSV.
+- **Database replay test:** `python ingestion/replay_log.py run30.txt` validates and writes all 394 telemetry messages plus status and command acknowledgment records to InfluxDB.
 - **By hand:** any MQTT app (MQTTX, MQTT Explorer) can publish the command payloads above.
 - Board tests (sensors, concurrency, failure and recovery, 30-minute run) are recorded in the
   verification matrix in the report.
@@ -144,6 +177,7 @@ Use the laptop's IP as `BROKER_HOST`.
 
 - Built from the Project 1 firmware. Unused Project 1 code is still in the tree (microphone and
   cry classifier, TLS/HTTP upload) but is not started. `audio_init()` is no longer called.
+- The onboard AHT10 humidity sensor reads 99.99 %RH continuously during the 30-minute run (suspected saturated or faulty humidity element; temperature readings respond normally).
 - MQTT is plain TCP (QoS 0, no TLS), so use it on a trusted network. The broker login and
   `CMD_KEY` keep strangers from controlling the board but are not encrypted.
 - RTC, SPI flash and microSD are not used.
@@ -160,3 +194,4 @@ Use the laptop's IP as `BROKER_HOST`.
 | msyennna/rt-spark-edge-ai-consumer-product | classmate's repository | AP3216C must be read register by register, `src/ap3216c.c` |
 | RT-Thread RT-Spark BSP README and earlier lab projects | | pin and timing knowledge for LCD, I2C devices, buttons |
 | Project 1 (smart-baby-monitor) firmware | our own | starting point for this project |
+| paho-mqtt, influxdb-client, python-dotenv | EPL-2.0 / MIT / BSD-3-Clause | Python packages used by `ingestion/` (`ingestion/requirements.txt`) |
