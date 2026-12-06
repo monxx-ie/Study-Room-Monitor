@@ -2,7 +2,7 @@
 """Send ONE command to the board and print its acknowledgment.
 
 Examples (run from the project folder):
-  python tools\\send_cmd.py --host 192.168.0.153 --user studyroom --password 12345678 --group Wolves --key wolves123 buzzer ON
+  python tools\\send_cmd.py --host 192.168.0.153 --user studyroom --password <BROKER_PASSWORD> --group Wolves --key <CMD_KEY> buzzer ON
   python tools\\send_cmd.py ... buzzer OFF
   python tools\\send_cmd.py ... indicator AUTO        (AUTO, ON or OFF)
   python tools\\send_cmd.py ... --bad-key buzzer ON   (must be rejected: unauthorized)
