@@ -37,15 +37,16 @@ This service (`ingestion/ingest.py`) connects to the Mosquitto MQTT broker, subs
 
 ## 2. How to Start the Ingestion Service
 
-### A. Live MQTT Ingestion (Connected to Broker)
+### A. Live MQTT Ingestion (Used for Live Runs & Demo)
 ```bash
 cd ingestion
 python ingest.py
 ```
-The service connects to `MQTT_HOST:MQTT_PORT`, subscribes to `bca182/Wolves/telemetry`, `bca182/Wolves/status`, `bca182/Wolves/ack`, and the command topics `bca182/Wolves/cmd/indicator` and `bca182/Wolves/cmd/buzzer`, and writes validated points to InfluxDB in real time.
+The service connects to `MQTT_HOST:MQTT_PORT`, subscribes to `bca182/Wolves/telemetry`, `bca182/Wolves/status`, `bca182/Wolves/ack`, and the command topics `bca182/Wolves/cmd/indicator` and `bca182/Wolves/cmd/buzzer`, and writes live validated points to InfluxDB in real time.
 
-### B. Offline Replay / Database Verification (`replay_log.py`)
-To populate or verify InfluxDB using the captured 30-minute board telemetry log (`394` telemetry messages + status and command acknowledgment records):
+### B. Offline Replay / Schema Verification Only (`replay_log.py`)
+> **Note (Not Live Readings):** `replay_log.py` is strictly an offline verification tool. It re-stamps the archived 30-minute board log (`run30.txt`, 394 messages) to the current time and inserts sample `device_status` and `command_ack` records to test the InfluxDB schema and Grafana queries without the physical board connected. **Do not present replayed records as live readings**—always use `ingest.py` for live data collection and the final demonstration.
+
 ```bash
 cd ingestion
 python replay_log.py ../run30.txt
@@ -59,7 +60,7 @@ python replay_log.py ../run30.txt
 - **Payload Validation:** Every message is checked for valid JSON structure, required identifiers (`device_id`, `seq`, `uptime_s`), boolean health flags (`aht10_ok`, `ap3216c_ok`, `icm20608_ok`), and physical sensor ranges (`temperature_c` in `[-40, 125]`, `humidity_pct` in `[0, 100]`, `proximity` in `[0, 1023]`, `light_lux >= 0`). Malformed payloads are rejected and logged without crashing the service.
 - **Partial Readings on Sensor Faults:** If a sensor fails its read on the board, its `*_ok` flag is `false` and its numeric value fields are omitted. The ingestion script records the `false` health flag without fabricating values.
 - **Sequence Gap Detection:** The service tracks the last seen `seq` per `device_id` and calculates `seq_gap` (`0` when continuous, `> 0` if samples were missed during a network drop).
-- **Network Failure Recovery:** Paho MQTT is configured with automatic exponential backoff (`reconnect_delay_set(1, 30)`) wrapped in a connection retry loop. Temporary Wi-Fi, broker, or database outages are logged and recovered automatically without manual restarts.
+- **Network Failure Recovery:** Paho MQTT is configured with automatic exponential backoff (`reconnect_delay_set(1, 30)`) wrapped in a connection retry loop. **MQTT outages recover automatically; writes made while InfluxDB is down are lost** (failed InfluxDB writes are caught and logged as errors without crashing the process, rather than buffered locally).
 
 ---
 
@@ -119,9 +120,9 @@ python replay_log.py ../run30.txt
 
 ---
 
-## 5. Verification Evidence
-Database verification screenshots are stored in `ingestion/screenshots/`:
-- `01_influxdb_telemetry_graph.png` – InfluxDB Data Explorer time-series plot of `temperature_c`, `light_lux`, and `proximity`.
+## 5. Verification Evidence (Offline Replay Check)
+Screenshots from the offline `replay_log.py` schema verification run are stored in `ingestion/evidence/`:
+- `01_influxdb_telemetry_graph.png` – InfluxDB Data Explorer time-series plot of replayed `temperature_c`, `light_lux`, and `proximity`.
 - `02_influxdb_telemetry_raw_records.png` – Raw timestamped `telemetry` records in InfluxDB (`device_id="Nasty Wolves"`).
 - `03_influxdb_status_and_ack_records.png` – Stored `device_status` and `command_ack` records.
-- `04_ingestion_terminal_output.png` – Terminal execution log confirming 401 records written to `study_room`.
+- `04_ingestion_terminal_output.png` – Terminal execution log confirming 401 replay records written to `study_room`.

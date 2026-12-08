@@ -19,7 +19,7 @@ RT-Spark --MQTT--> broker (Mosquitto) --> ingestion service --> InfluxDB --> Gra
 |---|---|
 | Sensors, LCD, LEDs, buzzer, buttons, Wi-Fi (RW007 + lwIP), watchdog | Reused from Project 1, tested on the board there |
 | MQTT client, telemetry, status, commands, acknowledgments | Built and verified on the board (`tests/host` + live Mosquitto tests) |
-| Ingestion service and InfluxDB | Done (`ingestion/ingest.py`, `ingestion/replay_log.py`, schema & screenshots in `ingestion/`) |
+| Ingestion service and InfluxDB | Done (`ingestion/ingest.py`, `ingestion/replay_log.py`, schema & evidence in `ingestion/`) |
 | Grafana dashboard and alerts | In progress (Person 3) |
 | Verification matrix, 30-minute run, 10 response trials | Done on the board (394 messages in 32.75 min, min 89 / median 95 / max 98 ms) |
 
@@ -114,7 +114,7 @@ The Python ingestion service (`ingestion/ingest.py`) subscribes to `bca182/<GROU
 | `device_status` | `device_id`, `group` | `online` (bool), `online_int` (0/1), `led_mode` (str), `led` (str), `led_int` (0/1), `buzzer` (str), `buzzer_int` (0/1), `alert` (str), `alert_active` (0/1), `commanded_led_mode` (str), `commanded_buzzer` (str), `uptime_s` (s) |
 | `command_ack` | `group`, `result` | `command_id` (str), `result_str` (str), `accepted_int` (0/1), `reason` (str), `led_mode` (str), `led` (str), `led_int` (0/1), `buzzer` (str), `buzzer_int` (0/1), `alert` (str), `commanded_led_mode` (str), `commanded_buzzer` (str), `uptime_s` (s) |
 
-Full ingestion documentation and database verification screenshots are in `ingestion/README.md` and `ingestion/screenshots/`.
+Full ingestion documentation (including MQTT vs. InfluxDB outage behavior) and offline verification screenshots are in `ingestion/README.md` and `ingestion/evidence/`.
 
 ## Build and run
 
