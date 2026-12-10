@@ -20,7 +20,7 @@ RT-Spark --MQTT--> broker (Mosquitto) --> ingestion service --> InfluxDB --> Gra
 | Sensors, LCD, LEDs, buzzer, buttons, Wi-Fi (RW007 + lwIP), watchdog | Reused from Project 1, tested on the board there |
 | MQTT client, telemetry, status, commands, acknowledgments | Built and verified on the board (`tests/host` + live Mosquitto tests) |
 | Ingestion service and InfluxDB | Done (`ingestion/ingest.py`, `ingestion/replay_log.py`, schema & evidence in `ingestion/`) |
-| Grafana dashboard and alerts | Done (Person 3) |
+| Grafana dashboard and alerts | Done (replay data only, alert has not fired) |
 | Verification matrix, 30-minute run, 10 response trials | Done on the board (394 messages in 32.75 min, min 89 / median 95 / max 98 ms) |
 
 ## Hardware (all onboard)
